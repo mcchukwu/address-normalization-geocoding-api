@@ -319,6 +319,11 @@ components:
       type: string
       description: Something the caller should know about this answer.
       enum:
+        - house_number_not_matched
+        - street_not_matched
+        - area_not_matched
+        - lga_not_matched
+        - state_not_matched
         - landmark_not_matched
         - ambiguous_place
         - source_unavailable
