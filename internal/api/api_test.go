@@ -130,10 +130,13 @@ func TestGeocodeHappyPath(t *testing.T) {
 	if norm["street"] != "allen avenue" || norm["state"] != "lagos" {
 		t.Errorf("normalized: %v", norm)
 	}
-	for _, k := range []string{"candidates", "warnings"} {
+	for _, k := range []string{"candidates", "warnings", "unmatched"} {
 		if _, ok := m[k].([]any); !ok {
 			t.Errorf("%s must be an array, got %T", k, m[k])
 		}
+	}
+	if !contains(m["unmatched"], "landmark:first bank") {
+		t.Errorf("unmatched must name the supplied landmark: %v", m["unmatched"])
 	}
 	for _, hd := range []string{"X-Request-ID", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset"} {
 		if rec.Header().Get(hd) == "" {
@@ -157,6 +160,9 @@ func TestUnresolvableAddressIsOKWithNullResult(t *testing.T) {
 	}
 	if !contains(m["warnings"], "landmark_not_matched") {
 		t.Errorf("warnings: %v", m["warnings"])
+	}
+	if !contains(m["unmatched"], "landmark:the mango tree") {
+		t.Errorf("unmatched must name the supplied landmark: %v", m["unmatched"])
 	}
 }
 

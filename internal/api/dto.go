@@ -99,11 +99,12 @@ type answerDTO struct {
 	Result     *fixDTO        `json:"result"`
 	Candidates []candidateDTO `json:"candidates"`
 	Warnings   []string       `json:"warnings"`
+	Unmatched  []string       `json:"unmatched"`
 }
 
 func toAnswerDTO(input string, a resolver.Answer) answerDTO {
 	d := answerDTO{Input: input, Normalized: toNormalizedDTO(a.Normalized),
-		Candidates: []candidateDTO{}, Warnings: nonNil(a.Warnings)}
+		Candidates: []candidateDTO{}, Warnings: nonNil(a.Warnings), Unmatched: nonNil(a.Unmatched)}
 	if a.Fix != nil {
 		d.Result = &fixDTO{Lat: a.Fix.Lat, Lng: a.Fix.Lng, Precision: string(a.Fix.Precision),
 			RadiusM: a.Fix.Precision.RadiusM(), Confidence: a.Fix.Confidence}

@@ -163,10 +163,11 @@ paths:
                       state: lagos
                       landmarks:
                         - { name: first bank, relation: opposite }
-                    result: { lat: 6.6018, lng: 3.3515, precision: street, radius_m: 300, confidence: 0.71 }
+                    result: { lat: 6.6018, lng: 3.3515, precision: street, radius_m: 300, confidence: 0.70 }
                     candidates:
-                      - { lat: 6.6018, lng: 3.3515, precision: street, confidence: 0.71, source: gazetteer }
+                      - { lat: 6.6018, lng: 3.3515, precision: street, confidence: 0.70, source: gazetteer }
                     warnings: [landmark_not_matched]
+                    unmatched: [landmark:first bank]
                     data_version: 2026-10-gaz-1
                     request_id: 3f1c2a52-7e0e-4a2b-9d51-6f4a4b0b9a10
                 unresolved:
@@ -179,6 +180,7 @@ paths:
                     result: null
                     candidates: []
                     warnings: [landmark_not_matched]
+                    unmatched: [landmark:the mango tree]
                     data_version: 2026-10-gaz-1
                     request_id: 9a0f1d34-1c07-4f0e-8b0a-0d1f5a9c2e77
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -422,7 +424,7 @@ components:
           examples: [gazetteer]
     GeocodeAnswer:
       type: object
-      required: [input, normalized, result, candidates, warnings]
+      required: [input, normalized, result, candidates, warnings, unmatched]
       properties:
         input: { type: string }
         normalized: { $ref: '#/components/schemas/NormalizedAddress' }
@@ -437,6 +439,16 @@ components:
         warnings:
           type: array
           items: { $ref: '#/components/schemas/Warning' }
+        unmatched:
+          type: array
+          description: |
+            Address parts the caller supplied that did not match at the precision the answer
+            claims, as `kind:text`. Empty when every supplied part matched. The same conditions
+            also appear in `warnings` as `<kind>_not_matched`.
+          items:
+            type: string
+            pattern: '^(house_number|street|area|lga|state|landmark):'
+          examples: [["landmark:first bank"]]
     NormalizeResponse:
       type: object
       required: [input, normalized, warnings, request_id]
