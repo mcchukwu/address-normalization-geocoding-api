@@ -35,8 +35,8 @@ const (
 func decode(w http.ResponseWriter, r *http.Request, st *reqState, dst any) bool {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
+		_, ok := errors.AsType[*http.MaxBytesError](err)
+		if ok {
 			fail(w, st, newProblem(http.StatusRequestEntityTooLarge, "payload_too_large", "Payload too large", "The request body exceeds the size limit."))
 		} else {
 			fail(w, st, newProblem(http.StatusBadRequest, "invalid_json", "Invalid JSON", "The body could not be read."))

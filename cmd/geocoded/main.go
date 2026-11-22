@@ -35,6 +35,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -59,7 +60,9 @@ func run(log *slog.Logger) error {
 		if !ok {
 			return errors.New("AUTH_MODE=local needs DATABASE_URL")
 		}
-		inner = keys.Local{DB: pg.DB}
+		inner = keys.Local{
+			DB: pg.DB,
+		}
 	case "static":
 		s, err := auth.ParseStatic(cfg.AuthStatic)
 		if err != nil {
@@ -68,9 +71,16 @@ func run(log *slog.Logger) error {
 		inner = s
 		log.Warn("using static development API keys")
 	default:
-		inner = auth.HTTPIntrospector{URL: cfg.AuthURL}
+		inner = auth.HTTPIntrospector{
+			URL: cfg.AuthURL,
+		}
 	}
-	authn := &auth.Cached{Inner: inner, TTL: time.Minute, NegativeTTL: 10 * time.Second, Grace: 5 * time.Minute}
+	authn := &auth.Cached{
+		Inner:       inner,
+		TTL:         time.Minute,
+		NegativeTTL: 10 * time.Second,
+		Grace:       5 * time.Minute,
+	}
 
 	// resolver
 	norm := resolver.NewNormalizer(resolver.DefaultTerms())
@@ -101,24 +111,45 @@ func run(log *slog.Logger) error {
 	m := metrics.New()
 	limiter := ratelimit.New()
 	reqlog := api.NewRequestLogger(st, 1024, m, log)
-	opts := api.Options{Auth: authn, Store: st, Pipeline: pipe, Limiter: limiter, Metrics: m, Logger: log,
-		RequireGazetteer: useGazetteer,
-		ReqLog: reqlog, HashKey: cfg.HashKey, DefaultRatePerMin: cfg.DefaultRatePerMin,
-		MaxBodyBytes: cfg.MaxBodyBytes, DataVersion: cfg.DataVersion}
+	opts := api.Options{
+		Auth:              authn,
+		Store:             st,
+		Pipeline:          pipe,
+		Limiter:           limiter,
+		Metrics:           m,
+		Logger:            log,
+		RequireGazetteer:  useGazetteer,
+		ReqLog:            reqlog,
+		HashKey:           cfg.HashKey,
+		DefaultRatePerMin: cfg.DefaultRatePerMin,
+		MaxBodyBytes:      cfg.MaxBodyBytes,
+		DataVersion:       cfg.DataVersion,
+	}
 	if watcher != nil {
 		opts.DataVersionFn = watcher.Label // follows new builds with no restart; 503 until one exists
 	}
+
 	srv := api.New(opts)
 
-	public := &http.Server{Addr: cfg.Addr, Handler: srv, ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	public := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           srv,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 
 	adminMux := http.NewServeMux()
 	adminMux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		m.WritePrometheus(w)
 	})
-	admin := &http.Server{Addr: cfg.AdminAddr, Handler: adminMux, ReadHeaderTimeout: 5 * time.Second}
+	admin := &http.Server{
+		Addr:              cfg.AdminAddr,
+		Handler:           adminMux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 
 	// forget idle rate-limit buckets
 	go func() {

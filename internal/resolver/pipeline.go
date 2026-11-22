@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -24,7 +25,13 @@ type Thresholds map[Precision]float64
 
 // DefaultThresholds returns provisional values.
 func DefaultThresholds() Thresholds {
-	return Thresholds{Building: 0.85, Street: 0.70, Locality: 0.50, LGA: 0.40, State: 0.40}
+	return Thresholds{
+		Building: 0.85,
+		Street:   0.70,
+		Locality: 0.50,
+		LGA:      0.40,
+		State:    0.40,
+	}
 }
 
 // Pipeline is: normalize, ask every source, then decide which precision may be claimed.
@@ -37,7 +44,12 @@ type Pipeline struct {
 
 // NewPipeline builds a pipeline with default thresholds and an 800 ms source timeout.
 func NewPipeline(n *Normalizer, sources ...Source) *Pipeline {
-	return &Pipeline{Norm: n, Sources: sources, Thresholds: DefaultThresholds(), SourceTimeout: 800 * time.Millisecond}
+	return &Pipeline{
+		Norm:          n,
+		Sources:       sources,
+		Thresholds:    DefaultThresholds(),
+		SourceTimeout: 800 * time.Millisecond,
+	}
 }
 
 // Normalize exposes the first stage on its own.
@@ -49,7 +61,13 @@ func (p *Pipeline) Normalize(raw string, h Hints) (Components, []string) {
 // and an unresolvable address becomes an Answer with no Fix.
 func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidates int) Answer {
 	comps, warnings := p.Norm.Normalize(raw, h)
-	ans := Answer{Normalized: comps, Warnings: warnings, Candidates: []Candidate{}, SourcesUsed: []string{}, SourcesFailed: []string{}}
+	ans := Answer{
+		Normalized:    comps,
+		Warnings:      warnings,
+		Candidates:    []Candidate{},
+		SourcesUsed:   []string{},
+		SourcesFailed: []string{},
+	}
 
 	type outcome struct {
 		name  string
@@ -65,7 +83,11 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 			// A misbehaving source must never take the whole service down.
 			defer func() {
 				if r := recover(); r != nil {
-					results[i] = outcome{s.Name(), nil, fmt.Errorf("source panicked: %v", r)}
+					results[i] = outcome{
+						s.Name(),
+						nil,
+						fmt.Errorf("source panicked: %v", r),
+					}
 				}
 			}()
 			sctx, cancel := context.WithTimeout(ctx, p.SourceTimeout)
@@ -74,7 +96,11 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 			if err == nil && sctx.Err() != nil {
 				err = sctx.Err()
 			}
-			results[i] = outcome{s.Name(), cands, err}
+			results[i] = outcome{
+				s.Name(),
+				cands,
+				err,
+			}
 		}(i, s)
 	}
 	wg.Wait()
@@ -141,13 +167,21 @@ func (p *Pipeline) decide(c Components, cands []Candidate) (*Fix, []string, []st
 		if cand.Ambiguous {
 			warnings = appendOnce(warnings, "ambiguous_place")
 		}
-		return &Fix{Lat: cand.Lat, Lng: cand.Lng, Precision: cand.Precision, Confidence: conf}, warnings, e.unmatched
+		return &Fix{
+			Lat:        cand.Lat,
+			Lng:        cand.Lng,
+			Precision:  cand.Precision,
+			Confidence: conf,
+		}, warnings, e.unmatched
 	}
 	return nil, warnings, e.unmatched
 }
 
 func (p *Pipeline) assess(c Components, cands []Candidate) evidence {
-	e := evidence{kinds: map[string]bool{}, matched: map[string]bool{}}
+	e := evidence{
+		kinds:   map[string]bool{},
+		matched: map[string]bool{},
+	}
 	for _, cand := range cands {
 		if cand.Confidence < p.Thresholds[cand.Precision] {
 			continue
@@ -255,8 +289,9 @@ func (p *Pipeline) matchesAny(cand Candidate, kind string, texts []string) bool 
 }
 
 func labelKey(n *Normalizer, label string) string {
-	if i := strings.IndexByte(label, ':'); i >= 0 {
-		return label[:i] + "|" + n.NameKey(label[i+1:])
+	b, a, ok := strings.Cut(label, ":")
+	if ok {
+		return b + "|" + n.NameKey(a)
 	}
 	return label
 }
@@ -281,10 +316,8 @@ func evidenceWarnings(kinds map[string]bool) []string {
 }
 
 func appendOnce(list []string, s string) []string {
-	for _, x := range list {
-		if x == s {
-			return list
-		}
+	if slices.Contains(list, s) {
+		return list
 	}
 	return append(list, s)
 }

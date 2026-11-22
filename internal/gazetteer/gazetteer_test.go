@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -149,10 +150,8 @@ func TestResolveThroughThePipeline(t *testing.T) {
 		return a.Fix != nil && haversine(point{a.Fix.Lat, a.Fix.Lng}, point{lat, lng}) <= withinM
 	}
 	has := func(list []string, s string) bool {
-		for _, x := range list {
-			if x == s {
-				return true
-			}
+		if slices.Contains(list, s) {
+			return true
 		}
 		return false
 	}
@@ -272,8 +271,7 @@ func TestResolveThroughThePipeline(t *testing.T) {
 
 func TestWatcherFollowsNewBuildsWithoutARestart(t *testing.T) {
 	admin, _ := connect(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	// start from "nothing active"
 	var prevID sql.NullInt64
 	admin.QueryRow(`SELECT data_version_id FROM gaz.active_version`).Scan(&prevID)

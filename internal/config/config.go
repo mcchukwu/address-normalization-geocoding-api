@@ -43,7 +43,7 @@ func FromEnv() (Config, error) {
 		SourceTimeout:     time.Duration(atoi("SOURCE_TIMEOUT_MS", 800)) * time.Millisecond,
 		DataVersion:       get("DATA_VERSION", "dev"),
 	}
-	for _, s := range strings.Split(os.Getenv("SOURCES"), ",") {
+	for s := range strings.SplitSeq(os.Getenv("SOURCES"), ",") {
 		if s = strings.TrimSpace(s); s != "" {
 			c.Sources = append(c.Sources, s)
 		}

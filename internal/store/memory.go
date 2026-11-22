@@ -13,12 +13,17 @@ type Memory struct {
 	Requests    []RequestRecord
 	RawTexts    []RawText
 	Corrections []Correction
+
 	// Defaults applied to tenants created on first sight.
 	Fail error // when set, every call returns it (to test degradation)
 }
 
 // NewMemory returns an empty Memory store.
-func NewMemory() *Memory { return &Memory{Tenants: map[string]TenantSettings{}} }
+func NewMemory() *Memory {
+	return &Memory{
+		Tenants: map[string]TenantSettings{},
+	}
+}
 
 // EnsureTenant implements Store.
 func (m *Memory) EnsureTenant(_ context.Context, id, _ string) (TenantSettings, error) {
@@ -29,7 +34,9 @@ func (m *Memory) EnsureTenant(_ context.Context, id, _ string) (TenantSettings, 
 	}
 	t, ok := m.Tenants[id]
 	if !ok {
-		t = TenantSettings{TrafficClass: "real"}
+		t = TenantSettings{
+			TrafficClass: "real",
+		}
 		m.Tenants[id] = t
 	}
 	return t, nil
@@ -87,4 +94,6 @@ func (m *Memory) Ping(context.Context) error {
 }
 
 // Close implements Store.
-func (m *Memory) Close() error { return nil }
+func (m *Memory) Close() error {
+	return nil
+}

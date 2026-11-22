@@ -222,6 +222,9 @@ func summarise(ctx context.Context, tx *sql.Tx, v int, r *Report) error {
 		r.Counts[k] = c
 	}
 	rs.Close()
+	if rs.Err() != nil {
+		return rs.Err()
+	}
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM gaz.names n JOIN gaz.features f ON f.id = n.feature_id WHERE f.data_version_id = $1`, v).Scan(&r.Names); err != nil {
 		return err
 	}
@@ -325,7 +328,7 @@ func copyNames(ctx context.Context, tx *sql.Tx, norm *resolver.Normalizer, rows 
 	for _, row := range rows {
 		seen := map[string]bool{}
 		first := true
-		for _, name := range strings.Split(row.name, ";") {
+		for name := range strings.SplitSeq(row.name, ";") {
 			name = strings.TrimSpace(name)
 			key := norm.NameKey(name)
 			if key == "" || seen[key] {
@@ -363,6 +366,9 @@ func normaliseStreets(ctx context.Context, tx *sql.Tx, norm *resolver.Normalizer
 		raws = append(raws, s)
 	}
 	rs.Close()
+	if rs.Err() != nil {
+		return rs.Err()
+	}
 	for _, raw := range raws {
 		key := norm.NameKey(raw)
 		if key == raw {

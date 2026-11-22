@@ -39,7 +39,7 @@ type Options struct {
 	DataVersion       string
 	// RequireGazetteer, when true, makes the server return 503 for geocode endpoints
 	// until a gazetteer build is active. Set to true when SOURCES=gazetteer.
-	RequireGazetteer  bool
+	RequireGazetteer bool
 	// DataVersionFn, when set, reports the gazetteer build in use and whether one is active. A server
 	// whose gazetteer is not built yet answers geocoding with 503 not_ready instead of pretending nothing was found.
 	DataVersionFn func() (label string, ready bool)

@@ -27,7 +27,13 @@ type RequestLogger struct {
 
 // NewRequestLogger starts the writer goroutine.
 func NewRequestLogger(st store.Store, size int, m *metrics.Metrics, log *slog.Logger) *RequestLogger {
-	l := &RequestLogger{st: st, ch: make(chan logItem, size), metrics: m, log: log}
+	l := &RequestLogger{
+		st:      st,
+		ch:      make(chan logItem, size),
+		metrics: m,
+		log:     log,
+	}
+
 	l.wg.Add(1)
 	go l.run()
 	return l

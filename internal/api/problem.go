@@ -24,7 +24,13 @@ type Problem struct {
 }
 
 func newProblem(status int, code, title, detail string) Problem {
-	return Problem{Type: "/problems/" + code, Title: title, Status: status, Detail: detail, Code: code}
+	return Problem{
+		Type:   "/problems/" + code,
+		Title:  title,
+		Status: status,
+		Detail: detail,
+		Code:   code,
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

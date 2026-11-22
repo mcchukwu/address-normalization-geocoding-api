@@ -10,7 +10,9 @@ import (
 )
 
 // Postgres implements Store on the app schema from the migrations.
-type Postgres struct{ DB *sql.DB }
+type Postgres struct {
+	DB *sql.DB
+}
 
 // OpenPostgres connects and checks the connection.
 func OpenPostgres(ctx context.Context, url string) (*Postgres, error) {
@@ -109,31 +111,58 @@ func (p *Postgres) InsertCorrection(ctx context.Context, c Correction) (time.Tim
 }
 
 // Ping implements Store.
-func (p *Postgres) Ping(ctx context.Context) error { return p.DB.PingContext(ctx) }
+func (p *Postgres) Ping(ctx context.Context) error {
+	return p.DB.PingContext(ctx)
+}
 
 // Close implements Store.
-func (p *Postgres) Close() error { return p.DB.Close() }
+func (p *Postgres) Close() error {
+	return p.DB.Close()
+}
 
-func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
-func nullInt(i int) sql.NullInt64        { return sql.NullInt64{Int64: int64(i), Valid: i != 0} }
+func nullString(s string) sql.NullString {
+	return sql.NullString{
+		String: s,
+		Valid:  s != "",
+	}
+}
+
+func nullInt(i int) sql.NullInt64 {
+	return sql.NullInt64{
+		Int64: int64(i),
+		Valid: i != 0,
+	}
+}
+
 func nullFloat(f *float64) sql.NullFloat64 {
 	if f == nil {
 		return sql.NullFloat64{}
 	}
-	return sql.NullFloat64{Float64: *f, Valid: true}
+
+	return sql.NullFloat64{
+		Float64: *f,
+		Valid:   true,
+	}
 }
+
 func nullTime(t *time.Time) sql.NullTime {
 	if t == nil {
 		return sql.NullTime{}
 	}
-	return sql.NullTime{Time: *t, Valid: true}
+
+	return sql.NullTime{
+		Time:  *t,
+		Valid: true,
+	}
 }
+
 func nilBytes(b []byte) any {
 	if len(b) == 0 {
 		return nil
 	}
 	return b
 }
+
 func nonNil(s []string) []string {
 	if s == nil {
 		return []string{}
