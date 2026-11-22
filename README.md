@@ -6,8 +6,14 @@ state), a **radius** and a **confidence**; when the evidence is not good enough 
 instead of guessing.
 
     POST /v1/geocode   {"address": "opp. first bank, allen avenue, ikeja, lagos"}
-    -> { "result": {"lat": 6.6018, "lng": 3.3515, "precision": "street", "radius_m": 300, "confidence": 0.8},
-         "normalized": {...}, "candidates": [...], "warnings": [...], "data_version": "2026-10-18-gaz" }
+    -> { "result": {"lat": ..., "lng": ..., "precision": "street", "radius_m": 300, "confidence": 0.70},
+         "normalized": {...}, "candidates": [...],
+         "warnings": ["landmark_not_matched"], "unmatched": ["landmark:first bank"],
+         "data_version": ... }
+
+The shape is the contract. Precision and confidence depend on the data version in use; until a
+measured evaluation is published (see "Status"), do not read a specific number in an example as
+an accuracy claim.
 
 Reference docs: `docs/index.html` (generated from `openapi/openapi.yaml`, the source of truth).
 
@@ -85,5 +91,8 @@ database owner.
 ## Status
 
 Built and tested: contract, schema, gazetteer build, scoring, keys, evaluation tool, probe, monitoring rules.
-Not done: measured accuracy numbers, a load test of the 300 ms target, the first production deploy
-(`deploy/DEPLOY.md`; the compose stack has not been run), NDAPS and Google adapters.
+Last full end-to-end run: 2026-11-22, `scripts/e2e.sh` 53 of 53 checks passed on a scratch database.
+
+Not done: measured accuracy numbers (the eval set still has no real addresses), a load test of the
+300 ms target, the first production deploy (`deploy/DEPLOY.md`; the compose stack has not been run),
+a LICENSE and the OSM/geoBoundaries licence review, NDAPS and Google adapters.
