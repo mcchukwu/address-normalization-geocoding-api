@@ -6,8 +6,8 @@ export GOFLAGS ?=
 .ONESHELL:
 
 .PHONY: dev up migrate verify down-all psql run test test-db contract docs lint
-# Load .env for make targets
-include .env
+# Load .env when present (CI and fresh clones have none)
+-include .env
 export
 
 dev: up migrate
