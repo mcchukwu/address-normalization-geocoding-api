@@ -99,4 +99,5 @@ restores into a scratch database and drops it afterwards.
 
 ## Release
 
-Tag: pending
+Tag: `v0.1.0`, 2026-12-08. The tag points at the commit that contains this
+page, `CHANGELOG.md` and the verified closure work.
