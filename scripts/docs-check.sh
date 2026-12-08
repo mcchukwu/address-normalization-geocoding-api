@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-npx -y @redocly/cli@latest lint openapi/openapi.yaml
+npx -y @redocly/cli@2.87.0 lint openapi/openapi.yaml
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp" "$tmp.examples"' EXIT
-npx -y @redocly/cli@latest build-docs openapi/openapi.yaml -o "$tmp"
+npx -y @redocly/cli@2.87.0 build-docs openapi/openapi.yaml -o "$tmp"
 
 if ! diff -q docs/index.html "$tmp" >/dev/null 2>&1; then
   echo "docs/index.html is stale; run make docs and commit the result"
