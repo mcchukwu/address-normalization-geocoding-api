@@ -42,8 +42,9 @@ func run(log *slog.Logger) error {
 
 	// storage
 	var st store.Store = store.NewMemory()
+	var pg *store.Postgres
 	if cfg.DatabaseURL != "" {
-		pg, err := store.OpenPostgres(ctx, cfg.DatabaseURL)
+		pg, err = store.OpenPostgres(ctx, cfg.DatabaseURL)
 		if err != nil {
 			return err
 		}
@@ -144,6 +145,9 @@ func run(log *slog.Logger) error {
 
 	adminMux := http.NewServeMux()
 	adminMux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		if pg != nil {
+			m.SetDBPool(pg.DB.Stats())
+		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		m.WritePrometheus(w)
 	})
