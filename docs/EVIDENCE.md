@@ -65,6 +65,20 @@ geocode_confidence_count{precision="street",traffic_class="real"} 1
 
 The stack uses `SOURCES=fixture`. It proves the stack, not the gazetteer.
 
+Prometheus was scraping the API (`geocode-api` up; the probe target is down
+because it is not started locally). This query returned the 40 fallbacks from
+the load test:
+
+```text
+geocode_fallbacks_total{instance="api:9090",job="geocode-api",traffic_class="real"} 40
+```
+
+Grafana's search API returned the provisioned dashboard:
+
+```text
+Address geocoding API: overview (dash-db)
+```
+
 ## Load test: 2026-12-08
 
 Host: 8 CPUs, 15 GiB RAM, Linux 7.3.6. API and database in Docker, fixture
