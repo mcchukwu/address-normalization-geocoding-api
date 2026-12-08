@@ -6,8 +6,14 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN for c in geocoded probe keys gazetteer geoeval; do \
-      CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/$c ./cmd/$c || exit 1; \
+ARG VERSION=dev
+ARG COMMIT=
+ARG BUILT=
+ARG PKG=github.com/mcchukwu/address-normalization-geocoding-api/internal/buildinfo
+RUN for c in geocoded probe keys gazetteer geoeval loadtest; do \
+      CGO_ENABLED=0 go build -trimpath \
+        -ldflags="-s -w -X ${PKG}.Version=${VERSION} -X ${PKG}.Commit=${COMMIT} -X ${PKG}.Built=${BUILT}" \
+        -o /out/$c ./cmd/$c || exit 1; \
     done
 
 FROM gcr.io/distroless/static-debian12:nonroot

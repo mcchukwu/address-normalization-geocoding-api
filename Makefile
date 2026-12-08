@@ -19,7 +19,8 @@ DEMO_TENANT := 11111111-1111-4111-8111-111111111111
 DEMO_SCOPES := geocode,normalize,corrections:write
 
 .PHONY: help setup doctor dev up migrate verify down-all psql run demo demo-smoke \
-        test test-db check contract docs docs-check lint verify-all
+        test test-db check contract docs docs-check lint verify-all \
+        prod-demo prod-down backup drill-restore loadtest
 
 help: ## List every target
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -83,14 +84,31 @@ contract: ## Run the OpenAPI contract tests against a running server
 	./scripts/contract.sh
 
 docs: ## Build the static HTML reference from the contract
-	npx -y @redocly/cli@latest build-docs openapi/openapi.yaml -o docs/index.html
+	npx -y @redocly/cli@2.87.0 build-docs openapi/openapi.yaml -o docs/index.html
 
 docs-check: ## Check the contract, then the generated docs and examples
 	@scripts/docs-check.sh
 
 lint:
-	npx -y @redocly/cli@latest lint openapi/openapi.yaml
+	npx -y @redocly/cli@2.87.0 lint openapi/openapi.yaml
 
 verify-all: ## Full gate in Docker: migrations, schema checks and end to end
 	@docker compose -f compose.e2e.yaml run --rm e2e; status=$$?; \
 	docker compose -f compose.e2e.yaml down -v >/dev/null 2>&1; exit $$status
+
+prod-demo: ## Start the local production stack on localhost
+	@scripts/prod-demo.sh
+
+prod-down: ## Stop the local production stack (keeps its data)
+	@docker compose -f deploy/compose.prod.yaml -f deploy/compose.prod.local.yaml --env-file deploy/.env.prod down
+
+backup: ## Dump the local production database
+	@scripts/backup.sh
+
+drill-restore: ## Prove a backup restores into a scratch database
+	@scripts/drill-restore.sh
+
+loadtest: ## Run the load generator against a running API (LOAD_KEY required)
+	@test -n "$$LOAD_KEY" || { echo "set LOAD_KEY to an API key"; exit 2; }
+	go run ./cmd/loadtest -url "$${LOAD_URL:-http://127.0.0.1:8080}" -key "$$LOAD_KEY" \
+	  -rps "$${LOAD_RPS:-20}" -duration "$${LOAD_DURATION:-30s}" -workers "$${LOAD_WORKERS:-16}"

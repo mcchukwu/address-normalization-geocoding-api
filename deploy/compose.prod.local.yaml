@@ -1,0 +1,25 @@
+# Local rehearsal of the production stack. It reuses deploy/compose.prod.yaml
+# and makes the API reachable on localhost with fixture data, so no domain and
+# no Nigeria extract are needed. The production config itself is checked by the
+# e2e suite.
+services:
+  db:
+    volumes:
+      - ./:/deploy:ro
+
+  api:
+    environment:
+      GEOCODE_ENV: dev
+      SOURCES: fixture
+      AUTH_MODE: local
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
+
+  prometheus:
+    ports:
+      - "127.0.0.1:9091:9090"
+
+  grafana:
+    ports:
+      - "127.0.0.1:3000:3000"

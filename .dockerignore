@@ -1,0 +1,8 @@
+.git
+.captain
+.github
+data/osm/*.pbf
+data/boundaries/*.geojson
+deploy/.env.prod
+*.dump
+*.log

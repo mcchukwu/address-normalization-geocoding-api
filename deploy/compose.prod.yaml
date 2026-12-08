@@ -10,6 +10,9 @@ x-app: &app
     dockerfile: deploy/Dockerfile
     args:
       GO_VERSION: ${GO_VERSION:-1.27.0}
+      VERSION: ${VERSION:-dev}
+      COMMIT: ${COMMIT:-}
+      BUILT: ${BUILT:-}
   restart: unless-stopped
 
 services:
@@ -24,7 +27,7 @@ services:
       # PostgreSQL 18+ images keep data under /var/lib/postgresql instead: mount the volume there.
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"   # reachable from the server itself (builds, backups), never from the internet
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # reachable from the server itself (builds, backups), never from the internet
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -37,13 +40,15 @@ services:
     depends_on:
       db: {condition: service_healthy}
     environment:
+      PSQL_CMD: psql
       PGHOST: db
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
     volumes:
       - ../migrations:/migrations:ro
-    entrypoint: ["/bin/sh", "-c", "for f in $$(ls /migrations/*.up.sql | sort); do echo applying $$f; psql -q -v ON_ERROR_STOP=1 -f $$f || exit 1; done"]
+      - ../scripts/migrate.sh:/scripts/migrate.sh:ro
+    entrypoint: ["/scripts/migrate.sh"]
 
   api:
     <<: *app

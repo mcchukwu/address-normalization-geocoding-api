@@ -2,6 +2,7 @@ bin/*
 *.log
 *.test
 .env
+deploy/.env.prod
 # Large OSM extracts
 data/osm/*.pbf
 
