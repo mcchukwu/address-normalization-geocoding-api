@@ -2,12 +2,18 @@
 # developer only needs Go and Docker to verify the project.
 FROM golang:1.27-bookworm
 
+# A transient Debian mirror error should not fail the gate; retry the install once.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      postgresql-client \
-      osm2pgsql \
-      curl \
-      ca-certificates \
+ && (apt-get install -y --no-install-recommends \
+        postgresql-client \
+        osm2pgsql \
+        curl \
+        ca-certificates \
+      || (apt-get update && apt-get install -y --no-install-recommends \
+        postgresql-client \
+        osm2pgsql \
+        curl \
+        ca-certificates)) \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
