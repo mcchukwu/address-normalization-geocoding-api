@@ -285,6 +285,19 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/meta:
+    get:
+      tags: [Operations]
+      operationId: meta
+      summary: Build and data version
+      description: Returns the running build and the active gazetteer version. Needs no API key.
+      security: []
+      responses:
+        '200':
+          description: Build information.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Meta' }
 components:
   securitySchemes:
     ApiKey:
@@ -560,6 +573,30 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [ok] }
+    Meta:
+      type: object
+      required: [version, commit, built, go, data_version]
+      properties:
+        version:
+          type: string
+          description: Release version, or `dev` when the binary has no release tag.
+          examples: [dev]
+        commit:
+          type: string
+          description: VCS revision the binary was built from, when available.
+          examples: ['7624484']
+        built:
+          type: string
+          description: Build time from the VCS metadata, when available.
+          examples: ['2026-12-08T00:00:00Z']
+        go:
+          type: string
+          description: Go runtime version.
+          examples: [go1.27.4]
+        data_version:
+          type: string
+          description: The active gazetteer build.
+          examples: [2026-12-01-gaz]
     FieldError:
       type: object
       required: [field, message]

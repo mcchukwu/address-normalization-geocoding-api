@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mcchukwu/address-normalization-geocoding-api/internal/buildinfo"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/resolver"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/store"
 )
@@ -368,6 +369,16 @@ func (s *Server) handleCorrection(w http.ResponseWriter, r *http.Request, st *re
 }
 
 // ---- probes and unknown routes
+
+// metaResponse is the build and data version a running instance reports.
+type metaResponse struct {
+	buildinfo.Info
+	DataVersion string `json:"data_version"`
+}
+
+func (s *Server) handleMeta(w http.ResponseWriter, _ *http.Request, _ *reqState) {
+	writeJSON(w, http.StatusOK, metaResponse{Info: s.o.Build, DataVersion: s.dataVersionLabel()})
+}
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request, _ *reqState) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

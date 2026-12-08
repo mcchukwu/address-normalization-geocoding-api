@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/auth"
+	"github.com/mcchukwu/address-normalization-geocoding-api/internal/buildinfo"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/metrics"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/ratelimit"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/resolver"
@@ -37,6 +38,7 @@ type Options struct {
 	DefaultRatePerMin int
 	MaxBodyBytes      int64
 	DataVersion       string
+	Build             buildinfo.Info
 	// RequireGazetteer, when true, makes the server return 503 for geocode endpoints
 	// until a gazetteer build is active. Set to true when SOURCES=gazetteer.
 	RequireGazetteer bool
@@ -111,6 +113,7 @@ func New(o Options) *Server {
 	s.route("POST /v1/corrections", "corrections", "corrections:write", s.handleCorrection)
 	s.open("GET /healthz", "healthz", s.handleHealth)
 	s.open("GET /readyz", "readyz", s.handleReady)
+	s.open("GET /v1/meta", "meta", s.handleMeta)
 	s.mux.HandleFunc("/", s.handleUnknown)
 	return s
 }

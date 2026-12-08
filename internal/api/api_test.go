@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/auth"
+	"github.com/mcchukwu/address-normalization-geocoding-api/internal/buildinfo"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/metrics"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/ratelimit"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/resolver"
@@ -61,7 +62,8 @@ func newHarness(t *testing.T) *harness {
 	h.reqlog = NewRequestLogger(h.mem, 64, h.met, log)
 	pipe := resolver.NewPipeline(resolver.NewNormalizer(resolver.DefaultTerms()), resolver.FixtureSource{})
 	h.srv = New(Options{Auth: h.auth, Store: h.mem, Pipeline: pipe, Limiter: ratelimit.New(), Metrics: h.met,
-		Logger: log, ReqLog: h.reqlog, HashKey: []byte("test-hash-key-0123456789"), DataVersion: "test-gaz-1"})
+		Logger: log, ReqLog: h.reqlog, HashKey: []byte("test-hash-key-0123456789"), DataVersion: "test-gaz-1",
+		Build: buildinfo.Info{Version: "test", Commit: "abc123", Built: "2026-12-08T00:00:00Z", Go: "go1.27"}})
 	return h
 }
 
@@ -481,6 +483,17 @@ func TestProbes(t *testing.T) {
 	}
 	h.mem.Fail = io.ErrClosedPipe
 	expectProblem(t, h.do("GET", "/readyz", "", ""), 503, "not_ready")
+}
+
+func TestMeta(t *testing.T) {
+	rec := newHarness(t).do("GET", "/v1/meta", "", "")
+	if rec.Code != 200 {
+		t.Fatalf("meta needs no key: %d %s", rec.Code, rec.Body)
+	}
+	m := decodeBody(t, rec)
+	if m["version"] != "test" || m["commit"] != "abc123" || m["data_version"] != "test-gaz-1" {
+		t.Errorf("meta: %v", m)
+	}
 }
 
 func TestStoreOutageDoesNotBreakAnswers(t *testing.T) {

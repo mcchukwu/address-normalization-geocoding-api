@@ -13,6 +13,7 @@ import (
 
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/api"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/auth"
+	"github.com/mcchukwu/address-normalization-geocoding-api/internal/buildinfo"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/config"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/gazetteer"
 	"github.com/mcchukwu/address-normalization-geocoding-api/internal/keys"
@@ -124,6 +125,7 @@ func run(log *slog.Logger) error {
 		DefaultRatePerMin: cfg.DefaultRatePerMin,
 		MaxBodyBytes:      cfg.MaxBodyBytes,
 		DataVersion:       cfg.DataVersion,
+		Build:             buildinfo.Read(),
 	}
 	if watcher != nil {
 		opts.DataVersionFn = watcher.Label // follows new builds with no restart; 503 until one exists
