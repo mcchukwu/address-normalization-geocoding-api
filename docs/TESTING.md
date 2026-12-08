@@ -4,25 +4,31 @@ Run these in order; each one catches a different kind of failure.
 
 | # | Command | Needs | Time | Catches |
 | --- | --- | --- | --- | --- |
-| 1 | `go vet ./... && go test -race ./...` | Go | seconds | logic bugs, data races, router drifting from openapi.yaml |
-| 2 | `TEST_DATABASE_URL=... go test -race ./...` | a migrated database; for the gazetteer and evaluation tests also the test map staged (see below) | seconds | SQL mistakes, permission gaps (connects as a superuser, then `SET ROLE geocode_api`) |
-| 3 | `psql "$DB_URL" -f tests/verify.sql` | a migrated database | seconds | broken constraints, grants, partition and retention functions. Rolled back; safe on a database with data |
-| 4 | `PG_ADMIN_URL=... scripts/e2e.sh` | psql, osm2pgsql, go, curl on the host; a superuser URL | about 30 s | everything wired together: migrations, OSM staging, gazetteer build, keys, the real server over HTTP, rate limits, revocation, metrics, the probe, production-mode boot, the accuracy report |
-| 5 | `scripts/contract.sh` against a running server | schemathesis (`pip install schemathesis`) | about a minute | the server disagreeing with the OpenAPI contract on thousands of generated requests |
-| 6 | the real data load, then curl | the Nigeria files (see "Real data") | the load takes a while | real-world names, spelling, scale |
-| 7 | `geoeval run -set e1-lite` | your 60 door-step addresses | seconds | accuracy, calibration, false confidence: the CV numbers |
+| 1 | `make demo` | Go 1.27 | seconds | the API boots, auth works, the answer shape is right |
+| 2 | `make check` | Go 1.27 | seconds | formatting, vet, logic bugs, data races, router drifting from openapi.yaml |
+| 3 | `make verify-all` | Docker and Compose | a few minutes | migrations, schema, OSM staging, gazetteer build, the real server, rate limits, revocation, metrics, the probe, production-mode boot, the accuracy report |
+| 4 | `TEST_DATABASE_URL=... go test -race ./...` | a migrated database; for the gazetteer and evaluation tests also the test map staged (see below) | seconds | SQL mistakes, permission gaps (connects as a superuser, then `SET ROLE geocode_api`) |
+| 5 | `psql "$DB_URL" -f tests/verify.sql` | a migrated database | seconds | broken constraints, grants, partition and retention functions. Rolled back; safe on a database with data |
+| 6 | `scripts/contract.sh` against a running server | schemathesis (`pip install schemathesis`) | about a minute | the server disagreeing with the OpenAPI contract on thousands of generated requests |
+| 7 | the real data load, then curl | the Nigeria files (see "Real data") | the load takes a while | real-world names, spelling, scale |
+| 8 | `geoeval run -set e1-lite` | your 60 door-step addresses | seconds | accuracy, calibration, false confidence: the CV numbers |
 
-## 4 in detail: the one-command end-to-end test
+## 3 in detail: the one-command end-to-end test
+
+    make verify-all
+
+It builds a small e2e image, starts a throwaway PostGIS database, runs everything against the small test
+map in `testdata/`, and drops the database and its throwaway login at the end. It never touches your real
+database, your `geocode_app` login, or the active gazetteer. It ends with a count of passed and failed
+checks and exits non-zero on any failure. If the server cannot start it prints the server's log.
+
+You do not need `psql` or `osm2pgsql` on the host. To run the script directly, for debugging, use a
+superuser URL:
 
     PG_ADMIN_URL='postgres://postgres:YOURPASSWORD@localhost:5432/postgres?sslmode=disable' scripts/e2e.sh
 
-It creates a scratch database, runs everything against the small test map in `testdata/`, and drops the
-database and its throwaway login at the end. It never touches your real database, your `geocode_app`
-login, or the active gazetteer. It ends with a count of passed and failed checks and exits non-zero on any failure.
-If the server cannot start it prints the server's log.
-
-Host tools: `psql` (`sudo apt install postgresql-client`), `osm2pgsql`, `go`, `curl`. The database can be the
-Docker one as long as port 5432 is published to the host and the URL is a superuser.
+The database can be the Docker one as long as port 5432 is published to the host and the URL is a
+superuser.
 
 ## 2 in detail: the database-backed Go tests
 

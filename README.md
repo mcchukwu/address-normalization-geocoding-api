@@ -1,98 +1,191 @@
 # Nigerian Address Normalization & Geocoding API
 
-Turns messy Nigerian address text into structured parts and a coordinate that always says how sure it is.
-Go, PostgreSQL/PostGIS, REST/OpenAPI. An answer carries a **precision class** (building, street, locality, LGA,
-state), a **radius** and a **confidence**; when the evidence is not good enough it returns no pin and says why,
-instead of guessing.
+[![test](https://github.com/mcchukwu/address-normalization-geocoding-api/actions/workflows/test.yml/badge.svg)](https://github.com/mcchukwu/address-normalization-geocoding-api/actions/workflows/test.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-    POST /v1/geocode   {"address": "opp. first bank, allen avenue, ikeja, lagos"}
-    -> { "result": {"lat": ..., "lng": ..., "precision": "street", "radius_m": 300, "confidence": 0.70},
-         "normalized": {...}, "candidates": [...],
-         "warnings": ["landmark_not_matched"], "unmatched": ["landmark:first bank"],
-         "data_version": ... }
+Turns messy Nigerian address text into structured parts and a coordinate that
+always says how sure it is. An answer carries a precision class (building,
+street, locality, LGA, state), a radius and a confidence. When the evidence is
+not good enough it returns no pin and names the supplied parts it could not
+match, instead of guessing.
 
-The shape is the contract. Precision and confidence depend on the data version in use; until a
-measured evaluation is published (see "Status"), do not read a specific number in an example as
-an accuracy claim.
+Go, PostgreSQL/PostGIS, REST/OpenAPI.
 
-Reference docs: `docs/index.html` (generated from `openapi/openapi.yaml`, the source of truth).
+**This is an engineering reference implementation, not a measured product.**
+Accuracy has not been measured, because there is no ground-truth set. See
+[Status](#status) and [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md).
 
-## Run it
+## Try it in one minute
 
-    cp .env.example .env                       # then fill in
-    docker compose up -d db
-    scripts/migrate.sh                         # applies only what is new
-    scripts/build-gazetteer.sh                 # real data: see "Data" below
-    docker compose up -d --build api
-    keys create -tenant-name "Me" -name dev -scopes geocode,normalize     # docs/API_KEYS.md
-    API_KEY=gk_... scripts/try.sh "opp. first bank, allen avenue, ikeja"
+Requires Go 1.27. No database and no downloads.
 
-Do not use `docker compose down -v` as a reset: it deletes the database, including keys and evaluation data
-(`docs/DEV_WORKFLOW.md` says what to run for each kind of change).
+```sh
+make demo
+```
+
+In another terminal:
+
+```sh
+API_KEY=devkey scripts/try.sh "opp. first bank, allen avenue, ikeja, lagos"
+```
+
+The fixture source returns an answer with the same shape a real gazetteer
+build returns. The coordinates are approximate demo data, not an accuracy
+claim. A generated transcript is in [docs/EXAMPLES.md](docs/EXAMPLES.md).
+
+## Verify it
+
+```sh
+make doctor       # check Go, Docker and ports
+make check        # gofmt, vet and race tests
+make verify-all   # Docker: PostGIS, migrations, schema checks and end to end
+```
+
+`make verify-all` creates a throwaway database, loads `testdata/mini.osm`,
+builds a gazetteer, starts the real server and runs the end-to-end checks. It
+does not touch your development database or the real gazetteer.
+
+The e2e image installs `psql`, `osm2pgsql` and Go, so you do not need those on
+the host. The first run builds the image and takes a few minutes.
+
+## The full stack
+
+For the database-backed path:
+
+```sh
+make setup        # copy .env.example to .env if missing
+make dev          # PostGIS + migrations + API in Docker
+```
+
+Then create a key and call it:
+
+```sh
+docker compose exec api /keys create -tenant-name "Me" -name dev -scopes geocode,normalize
+API_KEY=gk_... scripts/try.sh "opp. first bank, allen avenue, ikeja"
+```
+
+To use real data, download the OSM extract and the geoBoundaries files (see
+[Data](#data)), then:
+
+```sh
+scripts/build-gazetteer.sh
+```
+
+The API follows the active gazetteer build within 30 seconds; no restart is
+needed. Until one exists, geocoding answers `503 not_ready`.
+
+## API at a glance
+
+Base path `/v1`. JSON in and out. Errors are RFC 9457
+`application/problem+json`.
+
+| Method and path | Purpose | Scope |
+| --- | --- | --- |
+| `POST /v1/normalize` | parse an address, no geocoding | `normalize` |
+| `POST /v1/geocode` | one address, with hints and `max_candidates` | `geocode` |
+| `POST /v1/geocode:batch` | up to 100 items, with per-item status | `geocode` |
+| `POST /v1/corrections` | submit the true location for a previous request | `corrections:write` |
+| `GET /healthz` | liveness, no auth | none |
+| `GET /readyz` | readiness, checks the database as the restricted role | none |
+| `GET /v1/meta` | build and active data version, no auth | none |
+
+Every successful geocode returns `result` (or `null`), `normalized`,
+`candidates`, `warnings`, `unmatched`, `data_version` and `request_id`.
+Unresolved is `200` with `result: null`, never a made-up pin.
+
+The contract is [openapi/openapi.yaml](openapi/openapi.yaml). A Go test fails
+if the router drifts from it. `docs/index.html` is generated from it.
+
+## How it works
+
+1. Normalize the text with a Nigerian dictionary: abbreviations, landmark
+   relations, roman numerals, state aliases and hints.
+2. Ask every source for candidates concurrently, with a timeout and panic
+   recovery.
+3. Score candidates on name similarity, context agreement, ambiguity and road
+   length.
+4. Pick the finest precision whose confidence clears its bar, without dropping
+   a supplied part. If nothing qualifies, return no pin and say what was
+   missing.
+
+The PostGIS gazetteer is built from OpenStreetMap plus geoBoundaries
+boundaries. Builds are immutable and versioned, so a bad build can be followed
+by a good one with no downtime migration.
 
 ## Data
 
 | File | Where to get it | Put it in |
 | --- | --- | --- |
 | `nigeria-latest.osm.pbf` | https://download.geofabrik.de/africa/nigeria-latest.osm.pbf | `data/osm/` |
-| geoBoundaries NGA ADM1 (states) and ADM2 (LGAs), as GeoJSON | https://www.geoboundaries.org/ | `data/boundaries/geoBoundaries-NGA-ADM1.geojson`, `...ADM2.geojson` |
+| geoBoundaries NGA ADM1 and ADM2, GeoJSON | https://www.geoboundaries.org/ | `data/boundaries/` |
 
-`scripts/build-gazetteer.sh` stages the OSM file with osm2pgsql, builds a new gazetteer version, and activates it.
-The API follows the active version within 30 seconds; no restart. Until one exists, geocoding answers 503 `not_ready`.
+The code is MIT. The data is not; see
+[docs/DATA_LICENCES.md](docs/DATA_LICENCES.md).
 
-## How it works
+## Configuration
 
-normalize the text (rules and a Nigerian dictionary) -> ask each source for candidates (the PostGIS gazetteer) ->
-score them (name similarity, context, ambiguity, road length) -> pick the finest precision whose confidence clears
-its bar, or answer with no pin. Sources sit behind an interface, so each can be added, swapped or switched off.
+| Variable | Meaning |
+| --- | --- |
+| `GEOCODE_ENV` | `dev` or `prod`; prod refuses unsafe settings |
+| `DATABASE_URL` | the API's restricted login |
+| `AUTH_MODE` | `local` keys in the database, `http` external service, `static` dev only |
+| `SOURCES` | `gazetteer`; `fixture` is demo data for development only |
+| `HASH_KEY` | at least 16 characters; required in prod |
+| `DEFAULT_RATE_PER_MIN` | per-tenant default, 60 |
+| `MAX_BODY_BYTES` | request body limit, 128 KiB |
+| `SOURCE_TIMEOUT_MS` | per-source timeout, 800 ms |
+| `ADDR`, `ADMIN_ADDR` | public listener and metrics listener |
 
 ## Tests
 
 | Command | What it covers |
 | --- | --- |
-| `make test` / `go test -race ./...` | unit tests; add `TEST_DATABASE_URL` for the database-backed ones |
-| `psql ... -f tests/verify.sql` | 52 schema checks (rolled back; safe on real data) |
-| `PG_ADMIN_URL=... scripts/e2e.sh` | the whole product on a scratch database in about 30 s |
-| `scripts/contract.sh` | schemathesis against the live API and the OpenAPI contract |
-| `geoeval run -set e1-lite` | accuracy on your own ground-truth addresses (`docs/EVALUATION.md`) |
+| `make check` | formatting, vet, race tests |
+| `make verify-all` | migrations, schema checks, e2e in Docker |
+| `make contract` | generated requests against a running server (needs schemathesis) |
+| `scripts/sanity.sh` | 18 real addresses against a running API |
+| `geoeval run -set e1-lite` | accuracy on your own ground-truth addresses |
 
-More in `docs/TESTING.md`.
+More in [docs/TESTING.md](docs/TESTING.md).
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `openapi/openapi.yaml` | the contract; a test fails if the router drifts from it |
-| `migrations/` | schema (PostGIS), numbered up and down files |
-| `internal/resolver` | normalizer, pipeline, sources interface, demo fixture |
-| `internal/gazetteer` | builder from OSM and boundaries, the PostGIS source, the active-version watcher |
-| `internal/api` | HTTP layer: auth gate, tenants, rate limits, handlers, problem+json |
-| `internal/keys`, `internal/auth` | API keys owned by this service; key checking with cache |
-| `internal/evaluate`, `internal/probe`, `internal/metrics` | accuracy measurement, black-box probe, Prometheus metrics |
-| `cmd/` | `geocoded` (API), `gazetteer`, `keys`, `geoeval`, `probe` |
-| `scripts/` | migrate, build-gazetteer, e2e, try, sanity, contract |
-| `deploy/` | one-server production stack, monitoring rules and dashboard, `DEPLOY.md` |
-
-## Configuration
-
-`GEOCODE_ENV` (dev or prod; prod refuses unsafe settings), `DATABASE_URL` (the API's restricted login),
-`AUTH_MODE` (`local` keys in the database, `http` external service, `static` dev only), `SOURCES` (`gazetteer`;
-`fixture` is demo data for development only), `HASH_KEY`, `DEFAULT_RATE_PER_MIN`, `MAX_BODY_BYTES`,
-`SOURCE_TIMEOUT_MS`, `ADDR`, `ADMIN_ADDR` (metrics). Operator tools use `DATABASE_URL`/`ETL_DATABASE_URL` as the
-database owner.
-
-## Behaviour worth knowing
-
-* Unresolved is `200` with `result: null`, never a made-up pin; `warnings` says why.
-* Keys are shown once and stored as hashes; a revoked key can work for up to a minute (cache).
-* The request log holds metadata only; raw address text is kept for 30 days only for tenants that opt in.
-* Scoring weights and thresholds are provisional until measured with `geoeval` on ground-truth addresses.
+| `openapi/openapi.yaml` | the contract |
+| `migrations/` | schema, numbered up and down files |
+| `internal/resolver` | normalizer, pipeline, source interface |
+| `internal/gazetteer` | builder, PostGIS source, active-version watcher |
+| `internal/api` | HTTP layer, auth gate, handlers, problem documents |
+| `internal/store` | tenants, request log, corrections |
+| `internal/evaluate` | accuracy measurement |
+| `cmd/` | `geocoded`, `gazetteer`, `keys`, `geoeval`, `probe` |
+| `scripts/` | demo, verify, build, migrate, e2e, contract |
+| `deploy/` | the local production stack and runbooks |
 
 ## Status
 
-Built and tested: contract, schema, gazetteer build, scoring, keys, evaluation tool, probe, monitoring rules.
-Last full end-to-end run: 2026-11-22, `scripts/e2e.sh` 53 of 53 checks passed on a scratch database.
+Built and tested: the contract, schema, gazetteer build, scoring, keys,
+evaluation tool, probe, monitoring rules and the e2e suite.
 
-Not done: measured accuracy numbers (the eval set still has no real addresses), a load test of the
-300 ms target, the first production deploy (`deploy/DEPLOY.md`; the compose stack has not been run),
-a LICENSE and the OSM/geoBoundaries licence review, NDAPS and Google adapters.
+Last verified: 2026-12-08. `make check` and `make demo-smoke` pass. The
+Dockerized `make verify-all` is the next gate to record.
+
+Not done, and deliberately out of scope for this closure:
+
+- measured accuracy (no tier-A ground-truth set)
+- a load test on the full Nigeria gazetteer
+- a public deployment
+- consuming corrections
+- token matching, long-road policy and a POI precision class
+- a data-licence legal review
+
+See [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md) for the full list.
+
+## Licence, contributing, security
+
+- Code: [MIT](LICENSE).
+- Data: OSM ODbL and geoBoundaries CC BY 4.0; see
+  [docs/DATA_LICENCES.md](docs/DATA_LICENCES.md).
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Security: [SECURITY.md](SECURITY.md).
