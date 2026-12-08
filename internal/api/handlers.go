@@ -290,11 +290,7 @@ func (s *Server) handleBatch(w http.ResponseWriter, r *http.Request, st *reqStat
 	}
 	for i := range results {
 		if results[i].Status == "ok" {
-			prec := string(resolver.None)
-			if answers[i].Fix != nil {
-				prec = string(answers[i].Fix.Precision)
-			}
-			s.o.Metrics.ObserveResult(prec, class)
+			s.recordAnswerMetrics(answers[i], class)
 		}
 	}
 	writeJSON(w, http.StatusOK, batchResponse{Results: results, DataVersion: s.dataVersionLabel(), RequestID: st.ID})

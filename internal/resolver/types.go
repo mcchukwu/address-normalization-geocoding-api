@@ -2,6 +2,8 @@
 // honest precision. It has no HTTP or database knowledge: sources plug in behind an interface.
 package resolver
 
+import "time"
+
 // Precision is the claim an answer makes about how close the pin is to the truth.
 type Precision string
 
@@ -86,4 +88,6 @@ type Answer struct {
 	Warnings      []string
 	SourcesUsed   []string
 	SourcesFailed []string
+	// SourceTimings is how long each source took, successful or not.
+	SourceTimings map[string]time.Duration
 }

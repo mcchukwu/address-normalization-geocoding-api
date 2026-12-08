@@ -67,12 +67,14 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 		Candidates:    []Candidate{},
 		SourcesUsed:   []string{},
 		SourcesFailed: []string{},
+		SourceTimings: map[string]time.Duration{},
 	}
 
 	type outcome struct {
 		name  string
 		cands []Candidate
 		err   error
+		dur   time.Duration
 	}
 	results := make([]outcome, len(p.Sources))
 	var wg sync.WaitGroup
@@ -80,6 +82,7 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 		wg.Add(1)
 		go func(i int, s Source) {
 			defer wg.Done()
+			start := time.Now()
 			// A misbehaving source must never take the whole service down.
 			defer func() {
 				if r := recover(); r != nil {
@@ -87,6 +90,7 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 						s.Name(),
 						nil,
 						fmt.Errorf("source panicked: %v", r),
+						time.Since(start),
 					}
 				}
 			}()
@@ -100,6 +104,7 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 				s.Name(),
 				cands,
 				err,
+				time.Since(start),
 			}
 		}(i, s)
 	}
@@ -107,6 +112,7 @@ func (p *Pipeline) Geocode(ctx context.Context, raw string, h Hints, maxCandidat
 
 	var all []Candidate
 	for _, r := range results {
+		ans.SourceTimings[r.name] += r.dur
 		if r.err != nil {
 			ans.Warnings = appendOnce(ans.Warnings, "source_unavailable")
 			ans.SourcesFailed = append(ans.SourcesFailed, r.name)

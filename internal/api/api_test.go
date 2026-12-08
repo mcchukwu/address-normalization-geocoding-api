@@ -516,6 +516,11 @@ func TestMetricsAreRecorded(t *testing.T) {
 		`geocode_http_requests_total{endpoint="geocode",status_class="2xx",traffic_class="real"} 1`,
 		`geocode_http_requests_total{endpoint="geocode",status_class="4xx",traffic_class="none"} 1`,
 		`geocode_results_total{precision="street",traffic_class="real"} 1`,
+		`geocode_warnings_total{warning="landmark_not_matched",traffic_class="real"} 1`,
+		`geocode_unmatched_total{kind="landmark",traffic_class="real"} 1`,
+		`geocode_fallbacks_total{traffic_class="real"} 1`,
+		`geocode_confidence_count{precision="street",traffic_class="real"} 1`,
+		`geocode_source_duration_seconds_count{source="fixture",outcome="ok"} 1`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing metric: %s\n%s", want, out)

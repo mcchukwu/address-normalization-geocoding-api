@@ -349,12 +349,32 @@ func (s *Server) recordAnswer(st *reqState, a resolver.Answer) {
 	if class == "" {
 		class = "real"
 	}
-	s.o.Metrics.ObserveResult(st.Precision, class)
+	s.recordAnswerMetrics(a, class)
+}
+
+// recordAnswerMetrics records the answer-quality counters and histograms. It is separate from
+// recordAnswer because a batch has one request but many answers.
+func (s *Server) recordAnswerMetrics(a resolver.Answer, class string) {
+	prec := string(resolver.None)
+	if a.Fix != nil {
+		prec = string(a.Fix.Precision)
+	}
+	s.o.Metrics.ObserveResult(prec, class)
+	s.o.Metrics.ObserveWarnings(a.Warnings, class)
+	s.o.Metrics.ObserveUnmatched(a.Unmatched, class)
+	if a.Fix != nil {
+		s.o.Metrics.ObserveConfidence(prec, class, a.Fix.Confidence)
+		if len(a.Unmatched) > 0 {
+			s.o.Metrics.ObserveFallback(class)
+		}
+	}
 	for _, n := range a.SourcesUsed {
 		s.o.Metrics.ObserveSource(n, "ok")
+		s.o.Metrics.ObserveSourceDuration(n, "ok", a.SourceTimings[n])
 	}
 	for _, n := range a.SourcesFailed {
 		s.o.Metrics.ObserveSource(n, "error")
+		s.o.Metrics.ObserveSourceDuration(n, "error", a.SourceTimings[n])
 	}
 }
 
