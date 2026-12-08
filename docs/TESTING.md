@@ -13,6 +13,19 @@ Run these in order; each one catches a different kind of failure.
 | 7 | the real data load, then curl | the Nigeria files (see "Real data") | the load takes a while | real-world names, spelling, scale |
 | 8 | `geoeval run -set e1-lite` | your 60 door-step addresses | seconds | accuracy, calibration, false confidence: the CV numbers |
 
+## Operator and load checks
+
+```sh
+make prod-demo        # local PostGIS + API + Prometheus + Grafana
+make backup           # dump the local production database
+make drill-restore    # restore into a scratch database and print counts
+LOAD_KEY=... make loadtest
+```
+
+`prod-demo` uses fixture data so it works without the Nigeria extract. It
+proves the stack and the dashboard; `verify-all` proves the gazetteer and the
+production configuration. See `docs/OPERATIONS.md` and `docs/LOAD_TEST.md`.
+
 ## 3 in detail: the one-command end-to-end test
 
     make verify-all

@@ -74,6 +74,16 @@ scripts/build-gazetteer.sh
 The API follows the active gazetteer build within 30 seconds; no restart is
 needed. Until one exists, geocoding answers `503 not_ready`.
 
+For the local production stack (PostGIS, API, Prometheus, Grafana):
+
+```sh
+make prod-demo
+make backup
+make drill-restore
+```
+
+The full runbook is in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## API at a glance
 
 Base path `/v1`. JSON in and out. Errors are RFC 9457
@@ -168,14 +178,19 @@ More in [docs/TESTING.md](docs/TESTING.md).
 Built and tested: the contract, schema, gazetteer build, scoring, keys,
 evaluation tool, probe, monitoring rules and the e2e suite.
 
-Last verified: 2026-12-08. `make check` and `make demo-smoke` pass. The
-Dockerized `make verify-all` is the next gate to record.
+Last verified: 2026-12-08. `make check`, `make demo-smoke` and `make verify-all`
+pass; the Dockerized suite reports 53 of 53 checks. The local production stack
+starts, serves, shows the answer-quality dashboard, and passes a backup and
+restore drill. The fixture source handled 50 RPS with p95 1 ms on 8 CPUs; the
+full gazetteer is not measured. See [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 Not done, and deliberately out of scope for this closure:
 
 - measured accuracy (no tier-A ground-truth set)
-- a load test on the full Nigeria gazetteer
+- a load test on the full Nigeria gazetteer (the 300 ms claim is unverified for
+  real data)
 - a public deployment
+- alert delivery (rules exist; no destination is configured)
 - consuming corrections
 - token matching, long-road policy and a POI precision class
 - a data-licence legal review

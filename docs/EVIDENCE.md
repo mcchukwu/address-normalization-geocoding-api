@@ -29,18 +29,73 @@ demo: ok
 {"input":"opp. first bank, allen avenue, ikeja, lagos",...}
 ```
 
-## Verify-all: pending
+## Verify-all: 2026-12-08, commit a64204e plus the closure branch
 
-`make verify-all` builds a Docker image and runs the full end-to-end suite.
-The first attempt on 2026-12-08 failed while pulling image layers because of a
-network timeout, not a code failure. Re-run it and record the final pass count
-here.
+`make verify-all` built the e2e image, started a throwaway PostGIS database and
+ran the full suite.
 
-## Load test: pending
+```text
+53 passed, 0 failed
+```
 
-## Restore drill: pending
+The run covered migrations, `tests/verify.sql`, the OSM test map, the
+gazetteer build, keys, the real server over HTTP, validation, corrections,
+rate limits, request logging, metrics, the probe, production-mode boot, key
+revocation and the geoeval report.
 
-## Local production rehearsal: pending
+## Local production rehearsal: 2026-12-08
+
+`make prod-demo` started PostGIS, the API, Prometheus 3.16.0 and Grafana
+13.0.2 on localhost with random local secrets and pinned images. The API
+reported:
+
+```json
+{"version":"a64204e-dirty","commit":"a64204e","built":"2026-12-08T04:16:23Z","go":"go1.27.0","data_version":"dev"}
+```
+
+The dashboard was reachable on `http://127.0.0.1:3000`, and the answer-quality
+counters appeared after one request:
+
+```text
+geocode_warnings_total{warning="landmark_not_matched",traffic_class="real"} 1
+geocode_unmatched_total{kind="landmark",traffic_class="real"} 1
+geocode_fallbacks_total{traffic_class="real"} 1
+geocode_confidence_count{precision="street",traffic_class="real"} 1
+```
+
+The stack uses `SOURCES=fixture`. It proves the stack, not the gazetteer.
+
+## Load test: 2026-12-08
+
+Host: 8 CPUs, 15 GiB RAM, Linux 7.3.6. API and database in Docker, fixture
+source, commit `a64204e-dirty`.
+
+```text
+20 RPS, 10 s: 200 requests, 0 failed, 200x 200, p50 0 s, p95 1 ms, p99 1 ms, max 68 ms
+50 RPS, 10 s: 500 requests, 0 failed, 200x 200, p50 0 s, p95 1 ms, p99 1 ms, max 3 ms
+```
+
+This is a lower bound. The fixture source is in memory. The full Nigeria
+gazetteer run is not recorded, so the 300 ms target is still unverified for
+real data.
+
+## Restore drill: 2026-12-08
+
+```text
+$ make backup
+backup: /tmp/geocode-20261208T041730Z.dump
+
+$ make drill-restore
+restored into geocode_restore_2784524:
+  features 0
+  keys 2
+  requests 702
+  tenants 2
+restore drill: ok
+```
+
+`features` is 0 because the local stack uses the fixture source. The drill
+restores into a scratch database and drops it afterwards.
 
 ## Release
 

@@ -1,5 +1,17 @@
 # Day-to-day workflow (Docker)
 
+## Start here
+
+```sh
+make setup
+make doctor
+make demo          # fixture API, no database
+make check         # formatting, vet, race tests
+make verify-all    # the full gate in Docker
+```
+
+For the local production stack and its runbook, see `docs/OPERATIONS.md`.
+
 ## Stop using `docker compose down -v` as your reset button
 
 `down -v` deletes the database volume. Everything in the database goes with it: the schema, the gazetteer,
@@ -30,8 +42,10 @@ If you already migrated by hand, run `scripts/migrate.sh baseline` once so it do
 `scripts/e2e.sh` builds a scratch database from nothing (migrations, test map, gazetteer, keys, the real server) and
 drops it afterwards. It is the "does a clean setup work?" test, and it never touches your data.
 
-If you do want to start over completely: `docker compose down -v`, `up -d`, `scripts/migrate.sh`,
-`scripts/build-gazetteer.sh`, and create new keys.
+If you want a clean database for a test, use `make verify-all`: it creates and
+drops a scratch database and never touches the one you use. Do not run
+`docker compose down -v` on a database you care about; it deletes the volume,
+including keys, corrections and evaluation runs.
 
 ## Keep what matters outside the database
 

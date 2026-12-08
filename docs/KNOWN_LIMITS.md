@@ -32,6 +32,9 @@ limits are deliberate, not hidden bugs.
   automatic.
 - Backups are a nightly dump. The documented RPO is 24 hours and the RTO is
   about an hour, not a zero-loss guarantee.
+- Alert rules exist, but no delivery target is configured by default.
+- The load test covers the fixture path at 50 RPS. The full Nigeria gazetteer
+  and the 300 ms claim are not measured.
 
 ## Scope
 
