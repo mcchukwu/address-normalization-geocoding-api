@@ -17,6 +17,29 @@ groups:
           (sum by (traffic_class) (rate(geocode_http_requests_total{status_class="5xx"}[5m]))
             or (0 * sum by (traffic_class) (rate(geocode_http_requests_total[5m]))))
           / sum by (traffic_class) (rate(geocode_http_requests_total[5m]))
+      - record: geocode:fallback_ratio:rate5m
+        expr: >
+          (sum by (traffic_class) (rate(geocode_fallbacks_total[5m]))
+            or (0 * sum by (traffic_class) (rate(geocode_results_total[5m]))))
+          / sum by (traffic_class) (rate(geocode_results_total[5m]))
+      - record: geocode:unresolved_ratio:rate5m
+        expr: >
+          (sum by (traffic_class) (rate(geocode_results_total{precision="none"}[5m]))
+            or (0 * sum by (traffic_class) (rate(geocode_results_total[5m]))))
+          / sum by (traffic_class) (rate(geocode_results_total[5m]))
+      - record: geocode:low_confidence_ratio:rate5m
+        expr: >
+          (sum by (traffic_class) (rate(geocode_warnings_total{warning="low_confidence"}[5m]))
+            or (0 * sum by (traffic_class) (rate(geocode_results_total[5m]))))
+          / sum by (traffic_class) (rate(geocode_results_total[5m]))
+      - record: geocode:confidence_p50:rate5m
+        expr: >
+          histogram_quantile(0.5, sum by (le, traffic_class)
+          (rate(geocode_confidence_bucket[5m])))
+      - record: geocode:source_latency_p95:rate5m
+        expr: >
+          histogram_quantile(0.95, sum by (le, source)
+          (rate(geocode_source_duration_seconds_bucket[5m])))
       # What a caller experiences: the share of probe requests that worked over the last 30 days.
       - record: probe:availability:30d
         expr: >
@@ -30,22 +53,48 @@ groups:
       - alert: ApiDown
         expr: up{job="geocode-api"} == 0
         for: 2m
+        labels: { severity: critical }
         annotations: {summary: "The API's metrics endpoint is not answering"}
       - alert: ProbeFailing
         expr: probe_up == 0
         for: 3m
+        labels: { severity: critical }
         annotations: {summary: "The probe cannot get a good answer from the public API"}
       - alert: ProbeStale
         expr: time() - probe_last_success_timestamp_seconds > 300
+        labels: { severity: warning }
         annotations: {summary: "No successful probe for five minutes"}
       - alert: LatencyAboveTarget
         expr: geocode:latency_p95_seconds:rate5m{traffic_class="real"} > 0.3
         for: 10m
+        labels: { severity: warning }
         annotations: {summary: "p95 latency above the 300 ms target"}
       - alert: ServerErrorsHigh
         expr: geocode:server_error_ratio:rate5m{traffic_class="real"} > 0.01
         for: 10m
+        labels: { severity: critical }
         annotations: {summary: "More than 1% of requests are failing with a 5xx"}
       - alert: RequestLogDropping
         expr: increase(geocode_request_log_dropped_total[10m]) > 0
+        labels: { severity: warning }
         annotations: {summary: "Request-log rows are being dropped: the database writer is falling behind"}
+      - alert: SourceFailing
+        expr: sum by (source) (rate(geocode_source_calls_total{outcome="error"}[5m])) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: {summary: "A geocoding source has been failing for ten minutes"}
+      - alert: FallbackHigh
+        expr: geocode:fallback_ratio:rate5m{traffic_class="real"} > 0.2
+        for: 15m
+        labels: { severity: warning }
+        annotations: {summary: "More than 20% of answers pin a location with an unmatched supplied part"}
+      - alert: LowConfidenceHigh
+        expr: geocode:low_confidence_ratio:rate5m{traffic_class="real"} > 0.3
+        for: 15m
+        labels: { severity: warning }
+        annotations: {summary: "More than 30% of answers are low confidence"}
+      - alert: DBPoolWaiting
+        expr: increase(geocode_db_pool_wait_total[10m]) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: {summary: "Requests are waiting for a database connection"}

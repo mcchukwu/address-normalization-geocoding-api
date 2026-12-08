@@ -45,8 +45,29 @@ tests:
       - eval_time: 20m
         alertname: ServerErrorsHigh
         exp_alerts:
-          - exp_labels: {traffic_class: real}
+          - exp_labels: {traffic_class: real, severity: critical}
             exp_annotations: {summary: "More than 1% of requests are failing with a 5xx"}
+
+  - name: fallback ratio is computed per traffic class and alerts after fifteen minutes
+    interval: 1m
+    input_series:
+      - {series: 'geocode_fallbacks_total{traffic_class="real"}', values: '0+30x20'}
+      - {series: 'geocode_results_total{precision="street",traffic_class="real"}', values: '0+100x20'}
+    promql_expr_test:
+      - expr: round(geocode:fallback_ratio:rate5m{traffic_class="real"}, 0.001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{traffic_class="real"}'
+            value: 0.3
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: FallbackHigh
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: FallbackHigh
+        exp_alerts:
+          - exp_labels: {traffic_class: real, severity: warning}
+            exp_annotations: {summary: "More than 20% of answers pin a location with an unmatched supplied part"}
 
   - name: availability is the share of probes that worked
     interval: 1m
